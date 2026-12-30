@@ -52,7 +52,11 @@ export function apiUrl(path: string): string {
 
 const SUPPORT_KEY = 'thryve_support_access';
 let supportAccessId: string | null = sessionStorage.getItem(SUPPORT_KEY);
+let csrfToken: string | null = null;
 
+export function setCsrfToken(token: string | null) {
+  csrfToken = token;
+}
 export function setSupportAccess(id: string | null) {
   supportAccessId = id;
   if (id) sessionStorage.setItem(SUPPORT_KEY, id);
@@ -82,7 +86,7 @@ export { qs };
 function buildHeaders(body: unknown, extra?: Record<string, string>): HeadersInit {
   const headers: Record<string, string> = { Accept: 'application/json', ...extra };
   if (body !== undefined && !(body instanceof FormData)) headers['Content-Type'] = 'application/json';
-  const csrf = getCookie('thryve_csrf');
+  const csrf = csrfToken || getCookie('thryve_csrf');
   if (csrf) headers['X-CSRF-Token'] = csrf;
   if (supportAccessId) headers['X-Support-Access-Id'] = supportAccessId;
   return headers;

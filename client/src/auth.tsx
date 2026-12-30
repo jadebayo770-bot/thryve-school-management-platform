@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { api, roleHome, setSupportAccess, type SchoolInfo, type User } from './api';
+import { api, roleHome, setSupportAccess, setCsrfToken, type SchoolInfo, type User } from './api';
 
 interface AuthContextValue {
   user: User | null;
@@ -21,10 +21,17 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const refresh = useCallback(async () => {
     try {
-      const data = await api<{ user: User; school: SchoolInfo | null }>('/auth/me');
+      const data = await api<{
+        user: User;
+        school: SchoolInfo | null;
+        csrfToken: string;
+      }>('/auth/me');
+
+      setCsrfToken(data.csrfToken);
       setUser(data.user);
       setSchool(data.school);
     } catch {
+      setCsrfToken(null);
       setUser(null);
       setSchool(null);
       setSupportAccess(null);
@@ -38,19 +45,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [refresh]);
 
   const login = useCallback(async (email: string, password: string) => {
-    const data = await api<{ user: User; school: SchoolInfo | null }>('/auth/login', { method: 'POST', body: { email, password } });
+    const data = await api<{
+      user: User;
+      school: SchoolInfo | null;
+      csrfToken: string;
+    }>('/auth/login', {
+      method: 'POST',
+      body: { email, password },
+    });
+
+    setCsrfToken(data.csrfToken);
     setSupportAccess(null);
     setUser(data.user);
     setSchool(data.school);
+
     return data.user;
   }, []);
 
   const logout = useCallback(async () => {
     try {
-      await api('/auth/logout', { method: 'POST', body: {} });
+      await api('/auth/logout', {
+        method: 'POST',
+        body: {},
+      });
     } catch {
-      // The session may already be expired; clear local state either way.
+      // The session may already be expired.
     }
+
+    setCsrfToken(null);
     setUser(null);
     setSchool(null);
     setSupportAccess(null);
@@ -64,17 +86,23 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       login,
       logout,
       refresh,
-      updateUser: (patch) => setUser((current) => (current ? { ...current, ...patch } : current)),
+      updateUser: (patch) =>
+        setUser((current) => (current ? { ...current, ...patch } : current)),
       updateSchool: (next) => setSchool(next),
     }),
     [user, school, loading, login, logout, refresh],
   );
+
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }
 
 export function useAuth(): AuthContextValue {
   const context = useContext(AuthContext);
-  if (!context) throw new Error('useAuth must be used inside AuthProvider');
+
+  if (!context) {
+    throw new Error('useAuth must be used inside AuthProvider');
+  }
+
   return context;
 }
 
