@@ -144,6 +144,6 @@ export async function resolveTenant(req: Request, _res: Response, next: NextFunc
 
 export const cookieBase = {
   secure: config.cookieSecure,
-  sameSite: 'lax' as const,
+  sameSite: 'none' as const,
   path: '/',
 };
